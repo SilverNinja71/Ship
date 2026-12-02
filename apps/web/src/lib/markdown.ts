@@ -1,7 +1,10 @@
 // Markdown the way Obsidian shows it: [[wikilinks]] and ![[embeds]], callouts
 // (> [!tip]), task checkboxes, ==highlights==, #tags, %%comments%% hidden,
 // heading anchors, and line breaks kept. Raw HTML in a note is shown as text,
-// never run, so a clipped page can't put scripts or trackers into Ship.
+// never run, so a clipped page can't put scripts or trackers into Ship. The one
+// exception is colored text and highlights in exactly the form Obsidian (and
+// its Highlightr plugin) write: <span style="color: #hex"> and
+// <mark style="background: #hex">, with a hex color and nothing else.
 
 import MarkdownIt from "markdown-it";
 import type { StateCore, StateInline, Token } from "markdown-it";
@@ -88,6 +91,54 @@ function highlightRule(state: StateInline, silent: boolean): boolean {
   return true;
 }
 
+/** The only HTML a note may use: a colored span or a Highlightr mark, with one hex color and nothing else. */
+const SAFE_OPEN = /^<(span) style="color: ?(#[0-9a-fA-F]{3,8});?">|^<(mark) style="background(?:-color)?: ?(#[0-9a-fA-F]{3,8});?">/;
+const SAFE_HEX = /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+
+function safeColorRule(state: StateInline, silent: boolean): boolean {
+  const start = state.pos;
+  if (state.src.charCodeAt(start) !== 0x3c /* < */) return false;
+  const m = SAFE_OPEN.exec(state.src.slice(start, state.posMax));
+  if (!m) return false;
+  const tag = (m[1] ?? m[3])!;
+  const hex = (m[2] ?? m[4])!;
+  if (!SAFE_HEX.test(hex)) return false;
+  // Its own closing tag, counting any of the same tag opened inside it.
+  const open = `<${tag}`;
+  const close = `</${tag}>`;
+  let depth = 1;
+  let i = start + m[0].length;
+  const innerStart = i;
+  let end = -1;
+  while (i < state.posMax) {
+    const nextClose = state.src.indexOf(close, i);
+    if (nextClose < 0 || nextClose >= state.posMax) break;
+    const nextOpen = state.src.indexOf(open, i);
+    if (nextOpen >= 0 && nextOpen < nextClose) {
+      depth++;
+      i = nextOpen + open.length;
+      continue;
+    }
+    if (--depth === 0) {
+      end = nextClose;
+      break;
+    }
+    i = nextClose + close.length;
+  }
+  if (end < 0) return false;
+  if (!silent) {
+    state.push("safe_color_open", tag, 1).meta = { tag, hex };
+    const max = state.posMax;
+    state.pos = innerStart;
+    state.posMax = end;
+    state.md.inline.tokenize(state);
+    state.posMax = max;
+    state.push("safe_color_close", tag, -1).meta = { tag };
+  }
+  state.pos = end + close.length;
+  return true;
+}
+
 /** #tag, as Obsidian reads it: after a space or the start, not all digits. */
 function tagRule(state: StateInline, silent: boolean): boolean {
   const start = state.pos;
@@ -156,6 +207,7 @@ function build(): MarkdownIt {
   md.inline.ruler.before("link", "wikilink", wikilinkRule);
   md.inline.ruler.before("emphasis", "highlight", highlightRule);
   md.inline.ruler.after("entity", "tag", tagRule);
+  md.inline.ruler.before("html_inline", "safe_color", safeColorRule);
   md.core.ruler.after("block", "callouts", calloutRule);
   md.core.ruler.after("callouts", "tasks", taskRule);
   md.core.ruler.after("inline", "heading_ids", headingIds);
@@ -164,9 +216,16 @@ function build(): MarkdownIt {
   md.renderer.rules.wikilink = (tokens: Token[], idx: number) => {
     const { target, heading, alias, embed } = tokens[idx]!.meta as { target: string; heading: string | null; alias: string | null; embed: boolean };
     const label = alias ?? (heading ? `${target}${target ? " › " : ""}${heading}` : target);
-    if (embed && IMAGE.test(target)) return `<span class="md-embed" data-embed="${esc(target)}">▣ ${esc(alias ?? target)}</span>`;
-    return `<a href="#" class="md-wikilink${embed ? " md-embed-link" : ""}" data-wikilink="${esc(target)}"${heading ? ` data-heading="${esc(heading)}"` : ""}>${embed ? "↪ " : ""}${esc(label)}</a>`;
+    if (embed && IMAGE.test(target)) return `<span class="md-embed" data-embed="${esc(target)}"><span class="md-embed-mark" aria-hidden="true"></span>${esc(alias ?? target)}</span>`;
+    return `<a href="#" class="md-wikilink${embed ? " md-embed-link" : ""}" data-wikilink="${esc(target)}"${heading ? ` data-heading="${esc(heading)}"` : ""}>${embed ? '<span class="md-embed-mark" aria-hidden="true"></span>' : ""}${esc(label)}</a>`;
   };
+  md.renderer.rules.safe_color_open = (tokens: Token[], idx: number) => {
+    const { tag, hex } = tokens[idx]!.meta as { tag: string; hex: string };
+    // Checked again here, so nothing but a hex color can ever reach the style attribute.
+    if (!SAFE_HEX.test(hex)) return tag === "mark" ? "<mark>" : "<span>";
+    return tag === "mark" ? `<mark class="md-hl" style="background: ${hex}">` : `<span class="md-color" style="color: ${hex}">`;
+  };
+  md.renderer.rules.safe_color_close = (tokens: Token[], idx: number) => ((tokens[idx]!.meta as { tag: string }).tag === "mark" ? "</mark>" : "</span>");
   md.renderer.rules.tag = (tokens: Token[], idx: number) => {
     const tag = (tokens[idx]!.meta as { tag: string }).tag;
     return `<a href="#" class="md-tag" data-tag="${esc(tag)}">#${esc(tag)}</a>`;
@@ -206,14 +265,36 @@ function stripComments(markdown: string): string {
   return markdown.replace(/(```[\s\S]*?```|`[^`\n]*`)|%%[\s\S]*?%%/g, (whole, code: string | undefined) => code ?? "");
 }
 
+export interface NoteHeading {
+  level: number;
+  /** The heading as plain text (marks taken out). */
+  text: string;
+  /** Its element id in the rendered HTML, for the outline's jumps. */
+  id: string;
+}
+
 export interface RenderedNote {
   html: string;
   properties: Record<string, PropertyValue>;
+  /** Every heading, in order, for Bello Book's outline. */
+  headings: NoteHeading[];
 }
 
 /** A note's Markdown as safe HTML, with its properties block read out separately. */
 export function renderMarkdown(markdown: string): RenderedNote {
   renderer ??= build();
   const { properties, body } = parseFrontmatter(markdown);
-  return { html: renderer.render(stripComments(body)), properties };
+  const env = {};
+  const tokens = renderer.parse(stripComments(body), env);
+  const headings: NoteHeading[] = [];
+  tokens.forEach((t, i) => {
+    if (t.type !== "heading_open") return;
+    const inline = tokens[i + 1];
+    const text = (inline?.children ?? [])
+      .map((c) => (c.type === "text" || c.type === "code_inline" ? c.content : c.type === "wikilink" ? ((c.meta as { alias: string | null; target: string }).alias ?? (c.meta as { target: string }).target) : ""))
+      .join("")
+      .trim();
+    headings.push({ level: Number(t.tag.slice(1)), text: text || inline?.content || "", id: t.attrGet("id") ?? "" });
+  });
+  return { html: renderer.renderer.render(tokens, renderer.options, env), properties, headings };
 }

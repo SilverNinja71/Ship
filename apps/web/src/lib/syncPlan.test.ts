@@ -8,7 +8,9 @@ import {
   mergeIntoLocal,
   packNote,
   parseMeta,
+  planNoteEdits,
   planNotes,
+  readNoteRevs,
   projectForSync,
   remoteBeatsPending,
   stableStringify,
@@ -151,5 +153,23 @@ describe("a browser's first sync", () => {
     expect(parseMeta(JSON.stringify({ uid: "u", keys: {}, notes: ["a", 3] }))).toEqual({ uid: "u", keys: {}, notes: ["a"] });
     expect(parseMeta("nope")).toBeNull();
     expect(parseMeta(JSON.stringify({ uid: 1 }))).toBeNull();
+  });
+});
+
+describe("edited notes", () => {
+  it("sends this browser's newer edits and fetches the cloud's newer ones", () => {
+    const local = [
+      { id: "bello:a", modified: 20, editable: true },
+      { id: "bello:b", modified: 10, editable: true },
+      { id: "bello:c", modified: 5, editable: true },
+      { id: "file:d", modified: 30, editable: false },
+      { id: "bello:new", modified: 1, editable: true },
+    ];
+    expect(planNoteEdits(local, { "bello:a": 10, "bello:b": 15, "bello:c": 5, "file:d": 1 })).toEqual({ upload: ["bello:a"], download: ["bello:b"] });
+  });
+
+  it("reads only numeric revisions", () => {
+    expect(readNoteRevs({ ids: ["a"], revs: { a: 3, b: "x", c: null } })).toEqual({ a: 3 });
+    expect(readNoteRevs(undefined)).toEqual({});
   });
 });

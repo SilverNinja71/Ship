@@ -98,6 +98,8 @@ export { BLURT_GEMINI_TIMEOUT_MS, BLURT_SYSTEM_PROMPT, buildBlurtRequest, gradeB
 export type { GeminiBlurtOptions } from "./geminiBlurt.js";
 export { CARDS_GEMINI_TIMEOUT_MS, CARDS_SYSTEM_PROMPT, buildCardsRequest, makeCardsWithGemini, readGeminiCards } from "./geminiCards.js";
 export type { CardDraft, GeminiCardsOptions } from "./geminiCards.js";
+export { NOTE_HELPER_SYSTEM_PROMPT, NOTE_HELPER_TASKS, NOTE_HELPER_TIMEOUT_MS, askNoteHelper, buildNoteHelperRequest, readNoteHelperAnswer } from "./geminiNoteHelper.js";
+export type { NoteHelperAction, NoteHelperInput, NoteHelperOptions, NoteHelperTurn } from "./geminiNoteHelper.js";
 
 export { guessKind } from "./kind.js";
 export { APPLE_REFERENCE_EPOCH_MS, appleSecondsToEpochMs, endOfLocalDay, parseDateString, toEpochMs } from "./time.js";
