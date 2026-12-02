@@ -24,7 +24,7 @@ export function SyncChoiceDialog() {
           </h2>
         </div>
         <p className="mb-4 text-sm leading-relaxed">
-          Your Google account already has Ship progress saved, and this browser has some of its own. Ship keeps one of them for your planner, timer history, flashcards, coins and unlocks. Uploaded notes from both are kept.
+          Your account already has Ship progress saved, and this browser has some of its own. Ship keeps one of them for your planner, timer history, flashcards, coins and unlocks. Uploaded notes from both are kept.
         </p>
         <div className="space-y-2">
           <button type="button" onClick={() => choose("cloud")} className={`${CHOICE} bg-[#FFF3A8]`}>

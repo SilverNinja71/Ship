@@ -1,4 +1,4 @@
-// Warm, kawaii first-visit tutorial modal and gentle Google Drive sign-in prompt
+// Warm, kawaii first-visit tutorial modal and gentle sign-in prompt
 // in Ship · Pwedo Pomo Studio stationery style.
 
 import { useCallback, useState } from "react";
@@ -62,7 +62,7 @@ const STEPS: TutorialStep[] = [
     title: "Plan your week with Banana Planna",
     subtitle: "Weekly Plan, Habits & Pomodoro Tracker",
     body: "Scroll down below the ship, or click Banana Planna in the top bar, to fill in your numbered Weekly Plan, check off daily habits, and log tasks inside your Pomodoro sessions.",
-    tip: "Tip: Log in with Google anytime to keep your plans, notes and progress in your account and pick them up on any device.",
+    tip: "Tip: Log in anytime (Google, Microsoft, GitHub, Apple or email) to keep your plans, notes and progress in your account and pick them up on any device.",
   },
 ];
 
@@ -171,7 +171,7 @@ export function OnboardingModal({
                 }}
                 className="rounded-full border border-[#A29C93]/60 bg-[#E8F4FA] px-3.5 py-1.5 text-xs font-bold text-[#4A6F82] transition hover:bg-[#D7EFFA]"
               >
-                Sign in with Google
+                Log in
               </button>
             )}
 
@@ -199,7 +199,7 @@ export function OnboardingModal({
   );
 }
 
-/** Gentle kawaii prompt shown after saving local data while not signed into Google. */
+/** Gentle kawaii prompt shown after saving local data while not signed in. */
 export function SignInPromptToast({
   onSignIn,
   onDismiss,
@@ -220,7 +220,7 @@ export function SignInPromptToast({
         <div className="min-w-0 flex-1">
           <p className="text-xs font-bold text-[#5D564E]">Keep your study work safe!</p>
           <p className="mt-1 text-[11px] leading-relaxed text-[#8E887F]">
-            Your tasks and notes are saved in this browser only. Log in with Google to keep a copy in your account and pick up on any device.
+            Your tasks and notes are saved in this browser only. Log in to keep a copy in your account and pick up on any device.
           </p>
           <div className="mt-2.5 flex items-center gap-2">
             <button
@@ -228,7 +228,7 @@ export function SignInPromptToast({
               onClick={onSignIn}
               className="rounded-full border border-[#C9A66B]/60 bg-[#FFF3A8] px-3 py-1 text-[11px] font-bold text-[#5D564E] shadow-[1px_1px_0_#EAE5DA] transition hover:bg-[#FFE985]"
             >
-              Sign in with Google
+              Log in
             </button>
             <button
               type="button"

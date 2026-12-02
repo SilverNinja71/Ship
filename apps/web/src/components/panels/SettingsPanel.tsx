@@ -7,7 +7,7 @@ import { useAuthUser } from "../../hooks/useAuthUser.js";
 import { PANEL_KEYS } from "../../hooks/useKeyboard.js";
 import { downloadBackup, notesInBackup, restoreBackup } from "../../lib/backup.js";
 import { isHostedSite } from "../../lib/hosting.js";
-import { signOutGoogle } from "../../lib/firebase.js";
+import { signOutUser } from "../../lib/firebase.js";
 import { browserFetch } from "../../lib/network.js";
 import { clearNotes, saveNotes } from "../../lib/noteVault.js";
 import { clearSessionKeys } from "../../lib/storage.js";
@@ -48,7 +48,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
     // finishes, so it gets a few seconds; the room sweeps a sailor it stops hearing from anyway.
     await Promise.race([useRooms.getState().leaveRoom().catch(() => {}), new Promise((r) => setTimeout(r, 8000))]);
     // Signed in, the cloud copy would come straight back after the reload. Signing out first makes this browser start fresh; the account keeps its copy.
-    if (signedIn) await signOutGoogle().catch((e: unknown) => console.warn("Ship couldn't sign out.", e));
+    if (signedIn) await signOutUser().catch((e: unknown) => console.warn("Ship couldn't sign out.", e));
     for (const key of Object.keys(localStorage)) if (key.startsWith("ship:")) localStorage.removeItem(key);
     clearSessionKeys();
     await clearNotes().catch((e: unknown) => console.warn("Ship couldn't erase its saved notes.", e));
@@ -149,8 +149,8 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           <h3 className="mb-2 font-display font-extrabold">Your data</h3>
           <p className="mb-2 text-sm text-ink/70">
             {signedIn
-              ? "Your progress lives in this browser and in your Google account, which keeps your devices in step. A backup file is a copy you keep yourself. Backups leave out your Gemini key."
-              : "Everything Ship knows lives in this browser. Log in to keep a copy in your Google account, or save a backup to move it or keep it safe. Backups leave out your Gemini key."}
+              ? "Your progress lives in this browser and in your Ship account, which keeps your devices in step. A backup file is a copy you keep yourself. Backups leave out your Gemini key."
+              : "Everything Ship knows lives in this browser. Log in to keep a copy in your Ship account, or save a backup to move it or keep it safe. Backups leave out your Gemini key."}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button onClick={exportData}>Download a backup</Button>
@@ -161,7 +161,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
             </Button>
           </div>
           {signedIn && confirmReset && (
-            <p className="mt-2 text-xs text-ink/70">This signs you out and erases this browser's copy. Your Google account keeps its copy, and logging in again brings it back. To erase that too, use Delete account &amp; data in the Log in window.</p>
+            <p className="mt-2 text-xs text-ink/70">This signs you out and erases this browser's copy. Your account keeps its copy, and logging in again brings it back. To erase that too, use Delete account &amp; data in the Log in window.</p>
           )}
         </Card>
 
