@@ -74,7 +74,7 @@ ship/
 │   │       ├── hooks/       useVoyageTicker, useIdleDetection, useKeyboard, useAmbiance, useLookoutBridge,
 │   │       │                useCrewSync, useWebRTC, useAutoSync, useCloudSync, useVaultSync, useRoomSync, useRoomLink
 │   │       └── lib/         voyageLogic (the timer's rules), format, network, audio, rtcMesh, ids, storage,
-│   │                        hosting, backup, noteVault, blurtGrading, firebase (Google sign-in), accountData
+│   │                        hosting, backup, noteVault, blurtGrading, firebase (sign-in), authMessages (sign-in wording), accountData
 │   │                        (profile, consent, delete everything), captainsLogService (hashtags), plannerExport,
 │   │                        markdown (Obsidian-style reading), obsidianVault (vault sync), clipNotes,
 │   │                        db (the shared Firestore), bottleRules + bottleBay (Bottle Bay),
@@ -871,7 +871,7 @@ So without a keyboard (a phone or tablet), nobody can open Crew to join a first 
 
 ### Accounts and privacy
 
-**Google sign-in** (`lib/firebase.ts`) uses Firebase Authentication, Google's sign-in service, with the project `ship-pwedo-pomo`.
+**Google sign-in** (`lib/firebase.ts`; since 2026-12-02 also Microsoft, GitHub, Apple and email, see "Sign-in options") uses Firebase Authentication, Google's sign-in service, with the project `ship-pwedo-pomo`.
 - **Signing in turns on cloud sync** (since 2026-11-21; see "Cloud sync"). It also shows your first name in the top bar, with the sync mark, and saves your name and email in this browser.
 - The Sign in button stays off until a box is ticked: 13 or older (or with permission), and agreeing to the Privacy Policy and Terms.
 - The same window still has the Google Drive client ID box. Drive is a separate connection, for importing Google Docs; it doesn't sync progress.
@@ -1345,6 +1345,48 @@ A panel (`components/panels/RoomsPanel.tsx`, loaded on first open) where sailors
 ### 3. Shared Obsidian notes
 
 Not started; next, after a usage check. It will add `rooms/{code}/notes/{id}`, readable and writable only by sailors aboard **and** only in invite rooms (`mode` never changes), with `cleanText` moved from `apps/signaling-server/src/protocol.ts` into shared code and `hasContactDetails` on every save.
+
+## Sign-in options (2026-12-02)
+
+The Log in window now offers five ways in: **Google**, **Microsoft** (school, work or personal accounts), **GitHub**, **Apple**, and an **email and password**. Branch `claude/sign-in-options`. Every way still needs the 13+ / Privacy Policy and Terms tick first; until it's ticked, the buttons look switched off and pressing one says "Tick the box above first".
+
+**How it works** (for whoever changes it next)
+- `lib/firebase.ts`: `signInWithProvider("google" | "microsoft" | "github" | "apple")` opens that provider's own window with `signInWithPopup`, only from the sailor's click. Microsoft uses `OAuthProvider("microsoft.com")` with `tenant: "common"`; Apple uses `OAuthProvider("apple.com")` with the `email` and `name` scopes. `signUpWithEmail` makes an account and sends a "confirm your email" link (sign-in isn't blocked while it's unconfirmed; the Log in window reminds them, with "Send it again"). `logInWithEmail` and `sendPasswordReset` ("Forgot password?") are the rest. The reset answers the same whether or not the email has an account, so nobody can find out who uses Ship.
+- **One email, two ways** (`auth/account-exists-with-different-credential`): Ship keeps the new way's credential in memory, says which way to sign in instead (when Firebase will say; with email enumeration protection on it won't, so it lists all five), and after the sailor signs in that way it links the waiting one (`linkWithCredential`), so both work from then on.
+- `lib/authMessages.ts` (no Firebase imports; 11 tests) turns every error code into a plain sentence (a provider not switched on in the console, `auth/operation-not-allowed`, says "Signing in with Microsoft isn't switched on yet. Try another way for now."), and picks the name to show: the account's display name, or the part of the email before the @. That name is only ever shown to the sailor themselves; Study Rooms and Bottle Bay stay anonymous and weren't changed.
+- **Deleting the account** works for every way: if the last sign-in is more than 4 minutes old, Delete account & data first confirms it's really them, with their password (email accounts; the confirm step shows a password box) or the provider's window they signed in with (`confirmIdentityForDeletion`, called first in the click so the window isn't blocked). Signing out (`signOutUser`) also forgets any waiting link.
+- Wording that said "your Google account" about sync now says "your account". The privacy policy's "Signing In & Google Drive" paragraph lists the providers, what Ship receives (name and email; Apple can hide the email), and that passwords are stored hashed by Firebase.
+- The emulator helper `window.__shipEmulatorSignIn(email)` still works.
+
+**Switching each way on** (the user, once, in the Firebase console for `ship-pwedo-pomo` → **Authentication → Sign-in method → Add new provider**). Google is already on. The "redirect URI" or "callback URL" each company asks for is always this address, Firebase's own sign-in page:
+`https://ship-pwedo-pomo.firebaseapp.com/__/auth/handler`
+
+1. **Email/Password:** pick **Email/Password**, switch on the first toggle (leave "Email link" off), Save. That's all. (Optional: Authentication → Templates lets you reword the confirm and reset emails.)
+2. **Microsoft:**
+   1. Go to portal.azure.com and sign in with any Microsoft account.
+   2. Open **App registrations → New registration**. Name it "Ship". Under **Supported account types** choose **"Accounts in any organizational directory and personal Microsoft accounts"**. Under **Redirect URI** pick **Web** and paste the handler address above. Register.
+   3. On the app's page, copy the **Application (client) ID**.
+   4. Open **Certificates & secrets → New client secret**, give it a description and an expiry, Add, then copy its **Value** straight away (it's shown only once).
+   5. Back in Firebase: Add new provider → **Microsoft**, switch it on, paste the client ID as "Application ID" and the secret's value as "Application secret", Save.
+   6. A secret expires (at most 2 years). Put a reminder in your calendar to make a new one and paste it into Firebase before then, or Microsoft sign-in stops working.
+3. **GitHub:**
+   1. Go to github.com/settings/developers → **OAuth Apps → New OAuth App**.
+   2. Application name "Ship"; Homepage URL `https://ship-pwedo-pomo.web.app`; **Authorization callback URL**: the handler address above. Register.
+   3. Copy the **Client ID**, then **Generate a new client secret** and copy it.
+   4. Back in Firebase: Add new provider → **GitHub**, switch it on, paste both, Save.
+4. **Apple** (needs a paid Apple Developer account, about US$99 a year; skip it until you have one, the button then says it isn't switched on yet):
+   1. In developer.apple.com → **Certificates, Identifiers & Profiles → Identifiers**, make an **App ID** with **Sign in with Apple** ticked (if you don't have one).
+   2. Make a **Services ID** (for example `app.web.ship-pwedo-pomo.signin`). Tick **Sign in with Apple → Configure**: Domains `ship-pwedo-pomo.firebaseapp.com`, Return URL the handler address above.
+   3. Under **Keys**, make a key with **Sign in with Apple**, download the `.p8` file (only once), and note its **Key ID**. Your **Team ID** is at the top right of the developer site.
+   4. Back in Firebase: Add new provider → **Apple**, switch it on, and fill in the Services ID, Team ID, Key ID and the `.p8` file's contents, Save.
+   5. Apple can hide a sailor's email behind a relay address. To let Apple deliver Firebase's emails to those, add Firebase's sender under **Services → Sign in with Apple for Email Communication** (optional).
+5. **Authorized domains:** Authentication → Settings → **Authorized domains** must list `silverninja71.github.io` (and `ship-pwedo-pomo.web.app` / `ship-pwedo-pomo.firebaseapp.com`, which are there by default), or sign-in fails on that address with "Sign-in isn't set up for this web address yet."
+6. **One account per email** (Authentication → Settings → User account linking) should stay on **"Link accounts that use the same email"**, which is the default; Ship's linking relies on it.
+7. Publish the Firebase address again (`npm run build:site`, then `firebase deploy --only hosting`), since only GitHub Pages updates on a merge.
+
+**Verified (2026-12-02):** `npm run typecheck`, `npm test` (1,266 tests; web 617, including 11 for the sign-in wording) and `npm run build:site` (no emulator code in the build). In muted headless Chromium against the Auth and Firestore emulators, 15 checks, no page errors: the tick box is required for email and for a provider button (no window opened); sign-up with an email and password, with the welcome note and the top bar showing the part before the @; the signed-in card ("Signed in with email and password", the confirm-your-email reminder); sign out; a wrong password ("That email and password don't match…"); a taken email; log in; "Forgot password?" (the emulator received both the confirm and the reset email); the window at 390 px (fits, scrolls inside, no sideways scroll); Delete account & data on an email account (password box shown, account gone from the emulator); and the emulator sign-in helper.
+
+**Not verified:** the Microsoft, GitHub and Apple windows (they open pop-up windows, which these checks avoid; the emulator does support them), linking two ways in a real browser, re-confirming before deletion after an old sign-in, and any of it on the real project before the providers are switched on.
 
 ## Conventions
 

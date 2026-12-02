@@ -13,7 +13,9 @@ import {
   saveLocalProfile,
 } from "../lib/accountData.js";
 import { retryCloudSync } from "../hooks/useCloudSync.js";
-import { signInWithGoogle, signOutGoogle, subscribeAuthUser } from "../lib/firebase.js";
+import { methodLabel, profileNameFor, shortProfileName } from "../lib/authMessages.js";
+import { accountHasPassword, resendVerification, signInMethodsOf, signOutUser, subscribeAuthUser, type SignInResult } from "../lib/firebase.js";
+import { SignInOptions } from "./SignInOptions.js";
 import { useFleet } from "../stores/fleetStore.js";
 import { useLookout } from "../stores/lookoutStore.js";
 import { plannedToday, usePlanner } from "../stores/plannerStore.js";
@@ -282,9 +284,9 @@ function TopBar({
           type="button"
           onClick={onOpenLogin}
           className={cx("py-1 text-sm", SOFT_PILL)}
-          title={authUser ? syncSentence(sync) : "Log in with Google to keep your progress in your account and pick it up on any device"}
+          title={authUser ? syncSentence(sync) : "Log in to keep your progress in your account and pick it up on any device"}
         >
-          {authUser ? `${aboard ? "Signed in" : (authUser.displayName?.split(" ")[0] ?? "Signed in")} ${syncMark(sync.status)}` : "Log in"}
+          {authUser ? `${aboard ? "Signed in" : shortProfileName(authUser.displayName, authUser.email)} ${syncMark(sync.status)}` : "Log in"}
         </button>
 
         <button
@@ -325,27 +327,16 @@ function LoginModal({ authUser, onClose }: { authUser: User | null; onClose: () 
   const [consentChecked, setConsentChecked] = useState(false);
   const [legalTab, setLegalTab] = useState<LegalTab | null>(null);
 
-  const handleGoogleSignIn = async () => {
-    if (!consentChecked) {
-      toast("Please confirm age (13+) and Privacy Policy consent before signing in.", "warning");
-      return;
-    }
-    setAuthBusy(true);
-    try {
-      const user = await signInWithGoogle();
-      setName(user.displayName ?? "");
-      setEmail(user.email ?? "");
-      toast(`Signed in as ${user.displayName ?? user.email ?? "Google user"}!`, "reward");
-      onClose();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Could not sign in with Google.";
-      toast(msg, "warning");
-    } finally {
-      setAuthBusy(false);
-    }
+  const handleSignedIn = ({ user, linked, linkProblem }: SignInResult, note: string | null) => {
+    const shown = profileNameFor(user.displayName, user.email);
+    setName(shown);
+    setEmail(user.email ?? "");
+    toast(note ?? `Signed in${shown ? ` as ${shown}` : ""}!${linked ? ` ${methodLabel(linked)} is linked now too.` : ""}`, "reward");
+    if (linkProblem) toast(linkProblem, "warning");
+    onClose();
   };
 
-  const handleGoogleSignOut = async () => {
+  const handleSignOut = async () => {
     setAuthBusy(true);
     try {
       // Leave the study room first, while still signed in, so the crew isn't left with a sailor
@@ -353,7 +344,7 @@ function LoginModal({ authUser, onClose }: { authUser: User | null; onClose: () 
       if (useRooms.getState().current) {
         await Promise.race([useRooms.getState().leaveRoom().catch(() => {}), new Promise((r) => setTimeout(r, 8000))]);
       }
-      await signOutGoogle();
+      await signOutUser();
       toast("Signed out. This browser keeps its copy; your account keeps its own.", "info");
     } finally {
       setAuthBusy(false);
@@ -368,7 +359,7 @@ function LoginModal({ authUser, onClose }: { authUser: User | null; onClose: () 
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Log in" className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-[rgb(0_0_0_/_0.22)] p-4 backdrop-blur-[2px]">
-      <div ref={modalRef} tabIndex={-1} className="modal-enter w-full max-w-sm rounded-3xl border border-[rgb(0_0_0_/_0.12)] bg-[#FFFDF7] p-6 font-serif text-[#5C544B] shadow-sm outline-none">
+      <div ref={modalRef} tabIndex={-1} className="modal-enter max-h-[92dvh] w-full max-w-sm overflow-y-auto rounded-3xl border border-[rgb(0_0_0_/_0.12)] bg-[#FFFDF7] p-5 font-serif sm:p-6 text-[#5C544B] shadow-sm outline-none">
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <PastelMinionBadge costume="banana" size={44} />
@@ -386,13 +377,17 @@ function LoginModal({ authUser, onClose }: { authUser: User | null; onClose: () 
           {authUser ? (
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <p className="truncate font-semibold text-[#4D453E]">{authUser.displayName ?? "Google Account"}</p>
+                <p className="truncate font-semibold text-[#4D453E]">{profileNameFor(authUser.displayName, authUser.email) || "Your account"}</p>
                 <p className="truncate text-xs text-[#6B635B]">{authUser.email}</p>
+                <p className="text-[11px] text-[#6B635B]">
+                  Signed in with {signInMethodsOf(authUser).map(methodLabel).join(" and ") || "your account"}
+                </p>
+                {accountHasPassword(authUser) && !authUser.emailVerified && <VerifyEmailNote />}
               </div>
               <button
                 type="button"
                 disabled={authBusy}
-                onClick={() => void handleGoogleSignOut()}
+                onClick={() => void handleSignOut()}
                 className="shrink-0 text-xs text-[#6B635B] hover:text-[#4D453E] hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5C544B]"
               >
                 Sign out
@@ -401,7 +396,7 @@ function LoginModal({ authUser, onClose }: { authUser: User | null; onClose: () 
           ) : (
             <>
               <p className="text-xs leading-snug text-[#5C544B]">
-                Logging in keeps a copy of your progress in your Google account, so it follows you to any device you log in on.
+                Logging in keeps a copy of your progress in your Ship account, so it follows you to any device you log in on. Use Google, Microsoft (school or personal), GitHub, Apple, or an email and password.
               </p>
               <label className="flex cursor-pointer items-start gap-2 text-xs leading-snug text-[#5C544B]">
                 <input
@@ -430,14 +425,7 @@ function LoginModal({ authUser, onClose }: { authUser: User | null; onClose: () 
                   .
                 </span>
               </label>
-              <button
-                type="button"
-                disabled={authBusy || !consentChecked}
-                onClick={() => void handleGoogleSignIn()}
-                className="w-full rounded-full border border-[rgb(0_0_0_/_0.12)] bg-[#FFF3A8] px-4 py-2 text-center font-semibold text-[#4D453E] transition hover:bg-[#FCEB8B] hover:underline underline-offset-4 disabled:cursor-not-allowed disabled:bg-[#F3EDE0] disabled:text-[#6B635B]"
-              >
-                {authBusy ? "Signing in..." : "Sign in with Google"}
-              </button>
+              <SignInOptions consentChecked={consentChecked} onSignedIn={handleSignedIn} />
             </>
           )}
         </div>
@@ -504,6 +492,35 @@ function LoginModal({ authUser, onClose }: { authUser: User | null; onClose: () 
       </div>
       {legalTab && <LegalModal initialTab={legalTab} onClose={() => setLegalTab(null)} />}
     </div>
+  );
+}
+
+/** For email accounts not yet confirmed: a gentle reminder and a way to send the link again. */
+function VerifyEmailNote() {
+  const [state, setState] = useState<"idle" | "sending" | "sent" | "failed">("idle");
+  return (
+    <p className="mt-1 text-[11px] leading-snug text-[#6B635B]">
+      Check your inbox for a link to confirm your email.{" "}
+      {state === "sent" ? (
+        <span role="status">Sent again ✓</span>
+      ) : (
+        <button
+          type="button"
+          aria-disabled={state === "sending" || undefined}
+          onClick={() => {
+            if (state === "sending") return;
+            setState("sending");
+            resendVerification().then(
+              () => setState("sent"),
+              () => setState("failed"),
+            );
+          }}
+          className="underline underline-offset-2 hover:text-[#4D453E]"
+        >
+          {state === "failed" ? "Couldn't send. Try again" : "Send it again"}
+        </button>
+      )}
+    </p>
   );
 }
 
@@ -593,17 +610,17 @@ function syncSentence({ status, message, lastSyncedAt }: Pick<SyncState, "status
   switch (status) {
     case "synced":
       return lastSyncedAt
-        ? `Synced with your Google account at ${new Date(lastSyncedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`
-        : "Synced with your Google account.";
+        ? `Synced with your account at ${new Date(lastSyncedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`
+        : "Synced with your account.";
     case "saving":
-      return "Saving to your Google account…";
+      return "Saving to your account…";
     case "needs-choice":
       return "Choose which progress to keep before syncing starts.";
     case "paused":
     case "error":
       return message ?? "Sync isn't running.";
     default:
-      return "Connecting to your Google account…";
+      return "Connecting to your account…";
   }
 }
 
