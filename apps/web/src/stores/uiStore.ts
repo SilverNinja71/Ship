@@ -17,7 +17,7 @@ export interface Toast {
 export interface UiState {
   panel: PanelId | null;
   toasts: Toast[];
-  /** A note for Study Sheets to start on, set by "Blurt this" in the Note Nook. */
+  /** A note for Study Sheets to start on, set by "Blurt this" in Bello Book. */
   blurtNoteId: string | null;
   /** The Log in window, which any panel can ask for (Bottle Bay does). */
   loginOpen: boolean;

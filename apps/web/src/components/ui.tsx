@@ -47,7 +47,26 @@ export function Button({
  * what opened it has gone meanwhile (a banner's button hides while its panel is open), the focus
  * goes back to the panel's own button instead (`opener`: an element with data-panel-opener="…").
  */
-export function Panel({ title, subtitle, icon, onClose, children, wide = false, opener }: { title: string; subtitle?: string; icon?: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean; opener?: string }) {
+export function Panel({
+  title,
+  subtitle,
+  icon,
+  onClose,
+  children,
+  wide = false,
+  xl = false,
+  opener,
+}: {
+  title: string;
+  subtitle?: string;
+  icon?: ReactNode;
+  onClose: () => void;
+  children: ReactNode;
+  wide?: boolean;
+  /** Nearly the whole screen, at a fixed height: for writing (Bello Book). */
+  xl?: boolean;
+  opener?: string;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useEffect(() => {
@@ -68,12 +87,12 @@ export function Panel({ title, subtitle, icon, onClose, children, wide = false, 
         tabIndex={-1}
         className={cx(
           "modal-enter relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-[var(--border-subtle)] bg-[var(--surface-1)] font-serif text-[var(--page-ink)] shadow-sm outline-none sm:rounded-3xl sm:p-2",
-          wide ? "sm:max-w-5xl" : "sm:max-w-3xl",
+          xl ? "sm:h-[92dvh] sm:max-w-[min(1400px,96vw)]" : wide ? "sm:max-w-5xl" : "sm:max-w-3xl",
         )}
       >
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden sm:rounded-[16px]">
           <header className="flex items-center gap-3 border-b border-[var(--border-subtle)] bg-[var(--surface-2)] px-5 py-3">
-            {icon && <span className="grid size-10 place-items-center rounded-xl border border-[var(--border-subtle)] bg-[#FFF7D6] text-[#5C544B]">{icon}</span>}
+            {icon && <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-[var(--border-subtle)] bg-[#FFF7D6] text-[#5C544B]">{icon}</span>}
             <div className="min-w-0 flex-1">
               <h2 id={titleId} className="font-serif text-xl font-normal tracking-wide leading-tight">
                 {title}

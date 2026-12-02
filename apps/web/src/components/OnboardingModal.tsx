@@ -50,7 +50,7 @@ const STEPS: TutorialStep[] = [
     badgeText: "#614D7A",
     title: "Active Recall & Study Sheets",
     subtitle: "Remember what you learn without cramming",
-    body: "Open Study Sheets to jot down blurt notes and check what you remember against your source material, or review Flashcards with spaced repetition right from the top bar.",
+    body: "Open Study Sheets to jot down blurt notes and check what you remember against your source material, review Flashcards with spaced repetition, or write and link notes in Bello Book (Pwedo's notebook, in plain Markdown that Obsidian opens), all from the top bar.",
     tip: "Tip: Tag sessions with #hashtags (like #biology or #finals) to see your top subjects in Monthly Stats.",
   },
   {

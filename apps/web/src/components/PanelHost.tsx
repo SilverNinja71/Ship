@@ -13,10 +13,10 @@ import { SettingsPanel } from "./panels/SettingsPanel.js";
 import { ShipwrightPanel } from "./panels/ShipwrightPanel.js";
 import { WardrobePanel } from "./panels/WardrobePanel.js";
 
-// The Note Nook brings the Markdown reader with it, so it loads the first time it opens.
+// Bello Book brings the Markdown reader (and, on first edit, the editor) with it, so it loads the first time it opens.
 // Bottle Bay brings Firestore with it, so it loads the first time it opens too.
 const BottleBayPanel = lazy(() => import("./panels/BottleBayPanel.js").then((m) => ({ default: m.BottleBayPanel })));
-const NoteNookPanel = lazy(() => import("./panels/NoteNookPanel.js").then((m) => ({ default: m.NoteNookPanel })));
+const BelloBookPanel = lazy(() => import("./panels/BelloBookPanel.js").then((m) => ({ default: m.BelloBookPanel })));
 // Study Rooms brings Firestore and the room screens with it, so it loads on first open as well.
 const RoomsPanel = lazy(() => import("./panels/RoomsPanel.js").then((m) => ({ default: m.RoomsPanel })));
 
@@ -33,7 +33,7 @@ export function PanelHost() {
     case "notes":
       return (
         <Suspense fallback={null}>
-          <NoteNookPanel onClose={close} />
+          <BelloBookPanel onClose={close} />
         </Suspense>
       );
     case "bay":

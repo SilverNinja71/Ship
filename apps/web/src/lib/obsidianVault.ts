@@ -3,7 +3,8 @@
 //
 // Each kind of thing has one home, so the two sides never fight over a file:
 // - the sailor's own notes live in the vault: Ship reads them (and their
-//   `question::answer` cards) and never changes them;
+//   `question::answer` cards), and changes one only when the sailor edits it in
+//   Bello Book, after checking Obsidian hasn't changed the file since Ship read it;
 // - what Ship makes is written into the vault: clippings into Clippings/ (where
 //   Obsidian Web Clipper puts them too, after which they are vault notes like
 //   any other), and the planner, decks and uploaded notes into Ship/.
@@ -247,6 +248,67 @@ export async function syncVault(root: VaultDirHandle, manifest: VaultManifest, o
     result.removedPaths.push(path);
   }
   return result;
+}
+
+// ---- Editing vault notes in Bello Book --------------------------------------------------------
+
+async function fileHandle(root: VaultDirHandle, path: string, create = false): Promise<VaultFileHandle> {
+  const parts = path.split("/");
+  const dir = create ? await folder(root, parts.slice(0, -1)) : await parts.slice(0, -1).reduce<Promise<VaultDirHandle>>(async (d, part) => (await d).getDirectoryHandle(part), Promise.resolve(root));
+  return dir.getFileHandle(parts.at(-1)!, create ? { create: true } : undefined);
+}
+
+/** A vault note's text and its modified time, read fresh from disk. Null when the file is gone. */
+export async function readVaultNote(root: VaultDirHandle, path: string): Promise<{ text: string; modified: number } | null> {
+  try {
+    const file = await (await fileHandle(root, path)).getFile();
+    return { text: await file.text(), modified: file.lastModified };
+  } catch {
+    return null;
+  }
+}
+
+export type VaultSaveResult =
+  | { ok: true; modified: number }
+  /** The file changed on disk (in Obsidian, or another device's sync) since Ship read it: nothing was written. */
+  | { ok: false; conflict: true; theirs: string | null; theirsModified: number | null };
+
+/**
+ * Saves an edited vault note, but only if the file is still the one Ship last read (`expected`, its
+ * modified time). Otherwise it writes nothing and hands back the file's own text, so the sailor
+ * chooses. `force` writes anyway ("Keep mine").
+ */
+export async function saveVaultNote(root: VaultDirHandle, path: string, text: string, expected: number | null, force = false): Promise<VaultSaveResult> {
+  const now = await readVaultNote(root, path);
+  if (!force && (now === null ? expected !== null : now.modified !== expected)) {
+    return { ok: false, conflict: true, theirs: now?.text ?? null, theirsModified: now?.modified ?? null };
+  }
+  if (now && now.text === text) return { ok: true, modified: now.modified };
+  const writable = await (await fileHandle(root, path, true)).createWritable();
+  await writable.write(text);
+  await writable.close();
+  return { ok: true, modified: (await (await fileHandle(root, path)).getFile()).lastModified };
+}
+
+/** Writes a new note into the vault under a name nobody's using ("Cells", then "Cells 2"), and returns its path. */
+export async function createVaultNote(root: VaultDirHandle, dir: string, title: string, text: string): Promise<{ path: string; modified: number }> {
+  const base = `${dir ? `${dir.replace(/\/+$/, "")}/` : ""}${safeFileName(title)}`;
+  for (let n = 1; n < 200; n++) {
+    const path = `${n === 1 ? base : `${base} ${n}`}.md`;
+    if (await readVaultNote(root, path)) continue;
+    const saved = await saveVaultNote(root, path, text, null);
+    if (saved.ok) return { path, modified: saved.modified };
+  }
+  throw new Error("Every name for that note is taken.");
+}
+
+/** What Ship knows about a vault note after it has been saved: the note itself and its flashcards. */
+export function vaultNoteUpdate(path: string, text: string, modified: number, hadCards: boolean, now = Date.now()): { note: NoteDocument; cardSet: VaultCardSet | null } {
+  const cards = cardsForVaultNote(path, text, now);
+  return {
+    note: noteFromMarkdown(path, text, modified),
+    cardSet: cards || hadCards ? { path, deck: cards?.deck ?? { id: `obsidian:${path}`, name: path, subject: null, created: now, source: "obsidian" }, cards: cards?.cards ?? [] } : null,
+  };
 }
 
 /** Read-only import of a vault folder picked with <input webkitdirectory>, for browsers without File System Access. */

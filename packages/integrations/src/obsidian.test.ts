@@ -88,6 +88,7 @@ describe("reading a vault", () => {
     ]);
     expect(noteTags(clipped).sort()).toEqual(["biology", "clippings", "unit/2"]);
     expect(noteTags(md)).toEqual(["bio"]);
+    expect(noteTags('A <span style="color: #C2557A">word</span> #real <mark style="background: #FFB8EBA6">x</mark>')).toEqual(["real"]);
   });
 
   it("follows a link to a note by title or path, in any case", () => {

@@ -39,13 +39,13 @@ import {
   IconHammer,
   IconHelm,
   IconLog,
-  IconNotebook,
   IconBottle,
   IconScroll,
   IconShirt,
   IconSpyglass,
   IconSwap,
 } from "./icons.js";
+import { IconBello } from "./BelloBadge.js";
 import { cx } from "./ui.js";
 import { VoyageDock } from "./VoyageDock.js";
 
@@ -54,7 +54,7 @@ export const PANELS: { id: PanelId; label: string; icon: (p: { size?: number }) 
   { id: "helm", label: "Helm", icon: IconHelm },
   { id: "planner", label: "Banana Planna", icon: IconCalendar },
   { id: "log", label: "Study Sheets", icon: IconLog },
-  { id: "notes", label: "Note Nook", icon: IconNotebook },
+  { id: "notes", label: "Bello Book", icon: IconBello },
   { id: "bay", label: "Bottle Bay", icon: IconBottle },
   { id: "flashcards", label: "Flashcards", icon: IconCards },
   { id: "shipwright", label: "Shipwright", icon: IconHammer },
@@ -218,11 +218,11 @@ function TopBar({
           type="button"
           onClick={() => openPanel("notes")}
           className={cx("flex items-center gap-1.5 py-1 text-sm", SOFT_PILL)}
-          title="Note Nook: your notes and Obsidian vault (N)"
-          aria-label="Note Nook"
+          title="Bello Book: write and read your notes, and your Obsidian vault (N)"
+          aria-label="Bello Book"
         >
-          <IconNotebook size={15} />
-          <span className="hidden sm:inline">Note Nook</span>
+          <IconBello size={16} />
+          <span className="hidden sm:inline">Bello Book</span>
         </button>
 
         <button
@@ -615,7 +615,7 @@ function SyncStatusCard() {
       <p className={cx("font-semibold", sync.status === "error" ? "text-[#8A3B31]" : "text-[#4D453E]")}>{syncSentence(sync)}</p>
       <p className="text-[#6B635B]">
         Syncs your planner, timer history, flashcards, Study Sheets, coins, unlocks and timer settings. API keys, Canvas and Todoist logins, calendar links, sound
-        settings and notes from an Obsidian vault stay on this device.
+        settings and notes from an Obsidian vault stay on this device. Bello Book notes sync.
       </p>
       {sync.tooBig.length > 0 && <p className="text-[#8A3B31]">Too big to sync, so kept on this device only: {sync.tooBig.join(", ")}.</p>}
       {canRetry && (

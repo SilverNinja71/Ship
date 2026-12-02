@@ -10,16 +10,20 @@ import { buildObsidianMarkdown } from "../lib/plannerExport.js";
 import { storageKey, shipStorage } from "../lib/storage.js";
 import {
   DEFAULT_VAULT_OPTIONS,
+  createVaultNote,
   emptyManifest,
   forgetVaultHandle,
   importVaultFiles,
   loadVaultHandle,
   pickVault,
+  readVaultNote,
   saveVaultHandle,
+  saveVaultNote,
   syncVault,
+  vaultNoteUpdate,
   vaultPermission,
 } from "../lib/obsidianVault.js";
-import type { VaultDirHandle, VaultManifest, VaultOptions, VaultOutbox } from "../lib/obsidianVault.js";
+import type { VaultDirHandle, VaultManifest, VaultOptions, VaultOutbox, VaultSaveResult } from "../lib/obsidianVault.js";
 import { notesLoaded, useFleet } from "./fleetStore.js";
 import { usePlanner } from "./plannerStore.js";
 import { useRecall } from "./recallStore.js";
@@ -56,6 +60,14 @@ export interface VaultState {
   setOption<K extends keyof VaultOptions>(key: K, value: VaultOptions[K]): void;
   /** Forgets the folder and the notes read from it. Flashcards and their progress stay. */
   disconnect(): Promise<void>;
+  /** Whether Bello Book may write to the vault right now (a folder opened with write access). */
+  canEdit(): boolean;
+  /** A vault note read fresh from disk for editing (null when it's gone or the vault isn't open). */
+  readNote(path: string): Promise<{ text: string; modified: number } | null>;
+  /** Saves an edited vault note unless Obsidian changed the file since `expected` (see saveVaultNote). */
+  saveNote(path: string, text: string, expected: number | null, force?: boolean): Promise<VaultSaveResult>;
+  /** Writes a new note into the vault (Bello Book's "Move to vault" and "Save as a copy"); returns its path. */
+  createNote(dir: string, title: string, text: string): Promise<string>;
 }
 
 let handle: VaultDirHandle | null = null;
@@ -91,6 +103,15 @@ export const useVault = create<VaultState>()(
         }
         set({ name: h.name, mode: "folder", permission: "granted", error: null });
         await get().sync();
+      };
+
+      /** After Ship writes a vault note: the note, its cards and the manifest all know, so the next sync doesn't re-read it. */
+      const record = (path: string, text: string, modified: number) => {
+        const hadCards = useRecall.getState().decks.some((d) => d.id === `obsidian:${path}`);
+        const { note, cardSet } = vaultNoteUpdate(path, text, modified, hadCards);
+        useFleet.getState().putNotes([note], []);
+        if (cardSet) useRecall.getState().syncVaultCards([cardSet], []);
+        set({ manifest: { ...get().manifest, files: { ...get().manifest.files, [path]: modified } } });
       };
 
       return {
@@ -195,6 +216,30 @@ export const useVault = create<VaultState>()(
         setOption: (key, value) => {
           set({ options: { ...get().options, [key]: value } });
           void get().sync();
+        },
+
+        canEdit: () => get().mode === "folder" && get().permission === "granted",
+
+        readNote: async (path) => {
+          if (!get().canEdit()) return null;
+          handle ??= await loadVaultHandle();
+          return handle ? readVaultNote(handle, path) : null;
+        },
+
+        saveNote: async (path, text, expected, force = false) => {
+          handle ??= await loadVaultHandle();
+          if (!handle || !get().canEdit()) throw new Error("The vault isn't open with permission to write.");
+          const r = await saveVaultNote(handle, path, text, expected, force);
+          if (r.ok) record(path, text, r.modified);
+          return r;
+        },
+
+        createNote: async (dir, title, text) => {
+          handle ??= await loadVaultHandle();
+          if (!handle || !get().canEdit()) throw new Error("The vault isn't open with permission to write.");
+          const { path, modified } = await createVaultNote(handle, dir, title, text);
+          record(path, text, modified);
+          return path;
         },
 
         disconnect: async () => {

@@ -19,7 +19,7 @@ describe("Obsidian-style Markdown", () => {
     expect(out).toContain('data-wikilink="Krebs cycle">Krebs cycle</a>');
     expect(out).toContain('data-wikilink="Bio/ATP">energy</a>');
     expect(out).toContain('data-wikilink="Cells" data-heading="Organelles">Cells › Organelles</a>');
-    expect(out).toContain('class="md-wikilink md-embed-link" data-wikilink="Lecture 2">↪ Lecture 2</a>');
+    expect(out).toContain('class="md-wikilink md-embed-link" data-wikilink="Lecture 2"><span class="md-embed-mark" aria-hidden="true"></span>Lecture 2</a>');
     expect(out).toContain('data-embed="diagram.png"');
   });
 
@@ -67,5 +67,47 @@ describe("Obsidian-style Markdown", () => {
   it("gives repeated headings their own ids", () => {
     expect(html("## Notes\n## Notes")).toContain('id="notes-1"');
     expect(headingSlug("Krebs Cycle: Steps!")).toBe("krebs-cycle-steps");
+  });
+
+  it("shows Obsidian's colored text and Highlightr marks, with Markdown inside", () => {
+    const out = html('A <span style="color: #C2557A">**red** word</span> and <mark style="background: #FFB8EBA6;">pink</mark>, <mark style="background-color:#abc">short</mark>.');
+    expect(out).toContain('<span class="md-color" style="color: #C2557A"><strong>red</strong> word</span>');
+    expect(out).toContain('<mark class="md-hl" style="background: #FFB8EBA6">pink</mark>');
+    expect(out).toContain('<mark class="md-hl" style="background: #abc">short</mark>');
+  });
+
+  it("keeps escaping every other kind of HTML, even ones that look close", () => {
+    const tries = [
+      '<span style="color:red">named color</span>',
+      '<span style="color: #fff" onclick="alert(1)">extra attribute</span>',
+      '<span onclick="alert(1)" style="color: #fff">attribute first</span>',
+      '<span style="color: #fff; background: url(x)">two rules</span>',
+      '<span style="color: url(javascript:alert(1))">url</span>',
+      '<mark style="background: #ffff00" class="x">class</mark>',
+      '<span style="color: #12345">five digits</span>',
+      '<span style="color: #fff">never closed',
+      '<span style=\'color: #fff\'>single quotes</span>',
+      '<SPAN style="color: #fff">caps</SPAN>',
+    ];
+    for (const t of tries) {
+      const out = html(t);
+      expect(out, t).not.toMatch(/<span(?! class="md-color")|<mark(?! class="md-hl")/);
+      expect(out, t).toContain("&lt;");
+    }
+    // Nested safe spans are fine, and the outer one ends at its own closing tag.
+    expect(html('<span style="color: #111">a <span style="color: #222">b</span> c</span>')).toBe('<p><span class="md-color" style="color: #111">a <span class="md-color" style="color: #222">b</span> c</span></p>\n');
+  });
+});
+
+describe("the outline", () => {
+  it("lists headings with plain text and the ids the HTML uses", () => {
+    const { headings, html: out } = renderMarkdown("# Cells\n\n## The **nucleus**\n\n```\n# not a heading\n```\n\n## The **nucleus**\n### [[ATP|Energy]]");
+    expect(headings).toEqual([
+      { level: 1, text: "Cells", id: "cells" },
+      { level: 2, text: "The nucleus", id: "the-nucleus" },
+      { level: 2, text: "The nucleus", id: "the-nucleus-1" },
+      { level: 3, text: "Energy", id: "atpenergy" },
+    ]);
+    for (const h of headings) expect(out).toContain(`id="${h.id}"`);
   });
 });

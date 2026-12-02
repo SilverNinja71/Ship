@@ -165,7 +165,8 @@ export function noteTags(markdown: string): string[] {
   const tags = new Set<string>();
   const prop = properties.tags ?? properties.tag;
   for (const t of Array.isArray(prop) ? prop : typeof prop === "string" ? prop.split(/[,\s]+/) : []) if (t) tags.add(t.replace(/^#/, ""));
-  const noCode = body.replace(/```[\s\S]*?```|`[^`\n]*`/g, "");
+  // Code and HTML tags (a colored span's "#C2557A") aren't tags, as in Obsidian.
+  const noCode = body.replace(/```[\s\S]*?```|`[^`\n]*`|<[^<>\n]*>/g, "");
   for (const m of noCode.matchAll(/(?:^|[\s(])#([\p{L}\p{N}_][\p{L}\p{N}_/-]*)/gu)) if (!/^\d+$/.test(m[1]!)) tags.add(m[1]!);
   return [...tags];
 }
