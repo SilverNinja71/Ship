@@ -1,4 +1,4 @@
-// Clips from the Lookout's Web Clipper become notes in the Note Nook. A clip
+// Clips from the Lookout's Web Clipper become notes in Bello Book. A clip
 // is a whole Obsidian-style note (properties, then Markdown), so it's read the
 // same way as a vault note, then kept as a "clip" until a vault takes it.
 

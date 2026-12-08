@@ -249,7 +249,7 @@ function FishActions({ bottle, onReported }: { bottle: Bottle; onReported: () =>
       ],
       [],
     );
-    toast(`Kept "${bottle.title}" in your Note Nook.`, "reward");
+    toast(`Kept "${bottle.title}" in your Bello Book.`, "reward");
   };
   const addDeck = async () => {
     setBusy(true);
@@ -305,7 +305,7 @@ function FishActions({ bottle, onReported }: { bottle: Bottle; onReported: () =>
       )}
       {bottle.kind === "source" ? (
         <Button size="sm" disabled={kept} onClick={keepSource}>
-          {kept ? "Kept ✓" : "Keep in Note Nook"}
+          {kept ? "Kept ✓" : "Keep in Bello Book"}
         </Button>
       ) : (
         <Button size="sm" disabled={added || busy} onClick={() => void addDeck()}>

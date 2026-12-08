@@ -207,6 +207,30 @@ export function planNotes(local: readonly string[], remote: readonly string[], l
   return plan;
 }
 
+/**
+ * Notes that can be edited (Bello notes) also carry a revision, their `modified` time, in the
+ * cloud's note list. A note both sides have goes up when this browser's copy is newer and comes
+ * down when the cloud's is. Notes without a revision (uploads, whose contents never change) are
+ * left alone.
+ */
+export function planNoteEdits(local: readonly { id: string; modified: number | null; editable: boolean }[], remoteRevs: Readonly<Record<string, number>>): { upload: string[]; download: string[] } {
+  const plan = { upload: [] as string[], download: [] as string[] };
+  for (const note of local) {
+    const rev = remoteRevs[note.id];
+    if (typeof rev !== "number") continue;
+    const mine = note.modified ?? 0;
+    if (rev > mine) plan.download.push(note.id);
+    else if (mine > rev && note.editable) plan.upload.push(note.id);
+  }
+  return plan;
+}
+
+/** The note revisions in the cloud's note list (`revs`: id -> modified time). */
+export function readNoteRevs(data: unknown): Record<string, number> {
+  const revs = isRecord(data) && isRecord(data.revs) ? data.revs : {};
+  return Object.fromEntries(Object.entries(revs).filter((e): e is [string, number] => typeof e[1] === "number" && Number.isFinite(e[1])));
+}
+
 // ---- The first sync on a browser ---------------------------------------------------------------
 
 const countOf = (v: unknown) => (Array.isArray(v) ? v.length : 0);

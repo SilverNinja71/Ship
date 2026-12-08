@@ -54,6 +54,8 @@ export interface FleetState {
   removeNote(id: string): void;
   /** Adds or replaces notes (from a vault or the Lookout's clipper) and removes the ones in `removedIds`. */
   putNotes(upserts: readonly NoteDocument[], removedIds: readonly string[]): void;
+  /** Adds or replaces one note (a Bello note being written) and settles once the browser has saved it. */
+  saveNote(note: NoteDocument): Promise<void>;
 }
 
 const EMPTY_SETTINGS: IntegrationSettings = { canvas: null, todoist: null, lodestar: null, googleDrive: null };
@@ -269,6 +271,11 @@ export const useFleet = create<FleetState>()(
         removeNote: (id) => {
           set({ notes: get().notes.filter((n) => n.id !== id) });
           void deleteNote(id).catch((e: unknown) => console.warn("Ship couldn't remove a saved note.", e));
+        },
+
+        saveNote: async (note) => {
+          set({ notes: mergeNotes(get().notes, [note]) });
+          await saveNotes([note]);
         },
 
         putNotes: (upserts, removedIds) => {

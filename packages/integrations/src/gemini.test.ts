@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { checkBlurt, extractConcepts } from "@ship/active-recall-engine";
+import type { FetchLike } from "@ship/shared-types";
 import {
+  BLURT_GEMINI_TIMEOUT_MS,
   DEFAULT_GEMINI_MODEL,
   GeminiError,
   buildBlurtRequest,
@@ -14,7 +16,7 @@ import {
   readBlurtGrades,
   validateJsonSchema,
 } from "./index.js";
-import { fakeFetch } from "./testing/fakeFetch.js";
+import { fakeFetch, reply } from "./testing/fakeFetch.js";
 
 const answer = (json: unknown) => ({ body: { candidates: [{ content: { parts: [{ text: typeof json === "string" ? json : JSON.stringify(json) }] } }] } });
 
@@ -170,6 +172,26 @@ describe("gradeBlurtWithGemini", () => {
     expect(result.gradedBy).toBe("gemini");
     expect(result.concepts.find((c) => c.concept.display === "Mitochondria")?.status).toBe("mastered");
     expect(result.summary).toBeUndefined();
+  });
+
+  it("waits for a slow, thinking model instead of giving up at 30 s", async () => {
+    vi.useFakeTimers();
+    try {
+      let aborted = false;
+      const body = answer({ ideas: [], addedIdeas: [], misconceptions: [], summary: "" });
+      const slow: FetchLike = (_url, init) =>
+        new Promise((resolve) => {
+          init?.signal?.addEventListener("abort", () => (aborted = true));
+          setTimeout(() => resolve(reply(body)), 40_000);
+        });
+      const graded = gradeBlurtWithGemini(slow, { apiKey: "k", model: "m" }, blurt, notes);
+      await vi.advanceTimersByTimeAsync(40_000);
+      await expect(graded).resolves.toMatchObject({ gradedBy: "gemini" });
+      expect(aborted).toBe(false);
+      expect(BLURT_GEMINI_TIMEOUT_MS).toBeGreaterThanOrEqual(60_000);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("passes Gemini's failures on, so the caller can fall back", async () => {

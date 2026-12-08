@@ -231,7 +231,7 @@ export function visibleBottles<T extends Pick<Bottle, "reports" | "at">>(bottles
   return bottles.filter((b) => b.reports < BOTTLE_LIMITS.hideAtReports).sort((a, b) => b.at - a.at);
 }
 
-/** A source bottle as a note for the Note Nook, in Obsidian's style. */
+/** A source bottle as a note for Bello Book, in Obsidian's style. */
 export function bottleNoteMarkdown(b: Pick<Bottle, "title" | "url" | "description" | "tags" | "subject">): string {
   const lines = [`# ${b.title}`, ""];
   if (b.description) lines.push(b.description, "");

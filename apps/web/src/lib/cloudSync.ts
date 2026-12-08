@@ -4,7 +4,8 @@
 // The account's copy lives in Firestore under users/{uid}:
 //   state/{store}   one document per synced store: its synced fields as JSON text
 //   notes/{id}      one document per uploaded note, gzip-compressed
-//   meta/notes      the list of note ids, changed atomically so two devices can't clobber it
+//   meta/notes      the list of note ids, changed atomically so two devices can't clobber it,
+//                   and each editable (Bello) note's revision, so an edit reaches other devices
 // Only the account itself may read or write there (firestore.rules).
 //
 // What syncs and who wins are decided in syncPlan.ts. In short: each store is
@@ -17,6 +18,7 @@ import {
   arrayUnion,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -52,13 +54,18 @@ import {
   packNote,
   parseMeta,
   parsePersisted,
+  planNoteEdits,
   planNotes,
+  readNoteRevs,
   projectForSync,
   remoteBeatsPending,
   syncFingerprint,
   unpackNote,
 } from "./syncPlan.js";
 import type { RemoteState, SyncMeta } from "./syncPlan.js";
+
+/** How long an edited Bello note waits after its last change before going up. */
+const NOTE_EDIT_DELAY_MS = 3000;
 
 /** How long a store waits after its last change before saving it to the cloud. */
 const SAVE_DELAY_MS = 2500;
@@ -120,6 +127,9 @@ class SyncSession {
   private sentRevs = new Set<string>();
   /** Notes being uploaded or removed right now, so a list update doesn't repeat the work. */
   private noteBusy = new Set<string>();
+  /** Each editable note's revision as the cloud last had it, so an echo of our own upload isn't sent again. */
+  private remoteRevs: Record<string, number> = {};
+  private noteTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   constructor(readonly uid: string) {
     this.meta = { uid, keys: {}, notes: [] };
@@ -161,6 +171,7 @@ class SyncSession {
       if (SYNCED_FIELDS[key] && r) remote.set(key, r);
     }
     const remoteNotes = noteIds(indexSnap.data());
+    this.remoteRevs = readNoteRevs(indexSnap.data());
 
     const saved = parseMeta(localStorage.getItem(SYNC_META_KEY));
     if (saved && saved.uid === this.uid) {
@@ -271,6 +282,13 @@ class SyncSession {
       this.timers.delete(key);
       this.pushKey(key).catch((e: unknown) => this.fail(e));
     }
+    // Edited notes waiting to go up go now (the tab is closing or hidden).
+    for (const [id, timer] of this.noteTimers) {
+      clearTimeout(timer);
+      this.noteTimers.delete(id);
+      const note = useFleet.getState().notes.find((n) => n.id === id);
+      if (note) this.uploadNote(note).catch((e: unknown) => this.fail(e));
+    }
   }
 
   private onLocalWrite(key: string): void {
@@ -331,6 +349,7 @@ class SyncSession {
         this.ref("meta", "notes"),
         (snap) => {
           if (snap.metadata.hasPendingWrites) return;
+          this.remoteRevs = { ...this.remoteRevs, ...readNoteRevs(snap.data()) };
           this.syncNotes(noteIds(snap.data()), this.meta.notes).catch((e: unknown) => this.fail(e));
         },
         (e) => this.fail(e),
@@ -344,6 +363,22 @@ class SyncSession {
         const before = new Set(prev.notes.map((n) => n.id));
         for (const note of s.notes) if (syncsToCloud(note) && !before.has(note.id) && !this.meta.notes.includes(note.id)) this.uploadNote(note).catch((e: unknown) => this.fail(e));
         for (const id of before) if (!now.has(id) && this.meta.notes.includes(id)) this.deleteRemoteNote(id).catch((e: unknown) => this.fail(e));
+        // An edited Bello note goes up a few seconds after the sailor stops typing.
+        const old = new Map(prev.notes.map((n) => [n.id, n]));
+        for (const note of s.notes) {
+          const was = old.get(note.id);
+          if (!was || was === note || note.source !== "bello" || !this.meta.notes.includes(note.id)) continue;
+          if ((note.modified ?? 0) <= (this.remoteRevs[note.id] ?? -1)) continue;
+          clearTimeout(this.noteTimers.get(note.id));
+          this.noteTimers.set(
+            note.id,
+            setTimeout(() => {
+              this.noteTimers.delete(note.id);
+              const latest = useFleet.getState().notes.find((n) => n.id === note.id);
+              if (latest && !this.stopped && (latest.modified ?? 0) > (this.remoteRevs[latest.id] ?? -1)) this.uploadNote(latest).catch((e: unknown) => this.fail(e));
+            }, NOTE_EDIT_DELAY_MS),
+          );
+        }
       }),
     );
 
@@ -372,6 +407,16 @@ class SyncSession {
     for (const id of plan.download) await this.downloadNote(id);
     for (const id of plan.deleteLocal) this.deleteLocalNote(id);
     for (const id of plan.deleteRemote) if (!this.noteBusy.has(id)) await this.deleteRemoteNote(id);
+    // Then edits to notes both sides have: the newer copy wins.
+    const edits = planNoteEdits(
+      useFleet.getState().notes.filter(syncsToCloud).map((n) => ({ id: n.id, modified: n.modified, editable: n.source === "bello" })),
+      this.remoteRevs,
+    );
+    for (const id of edits.download) if (!this.noteBusy.has(id)) await this.downloadNote(id);
+    for (const id of edits.upload) {
+      const note = useFleet.getState().notes.find((n) => n.id === id);
+      if (note && !this.noteBusy.has(id) && !this.noteTimers.has(id)) await this.uploadNote(note);
+    }
   }
 
   private async uploadNote(note: NoteDocument): Promise<void> {
@@ -387,7 +432,10 @@ class SyncSession {
         return;
       }
       await setDoc(this.ref("notes", noteDocId(note.id)), { data: Bytes.fromUint8Array(bytes), title: note.title, updatedAt: serverTimestamp() });
-      await setDoc(this.ref("meta", "notes"), { ids: arrayUnion(note.id) }, { merge: true });
+      // Editable notes record their revision too, so other devices notice an edit.
+      const rev = note.source === "bello" ? (note.modified ?? 0) : null;
+      await setDoc(this.ref("meta", "notes"), rev === null ? { ids: arrayUnion(note.id) } : { ids: arrayUnion(note.id), revs: { [note.id]: rev } }, { merge: true });
+      if (rev !== null) this.remoteRevs[note.id] = rev;
       if (!this.meta.notes.includes(note.id)) this.meta.notes.push(note.id);
       this.saveMeta();
     } finally {
@@ -402,6 +450,7 @@ class SyncSession {
     const data = snap.data();
     const note = data?.data instanceof Bytes ? await unpackNote(data.data.toUint8Array()) : null;
     if (!note || this.stopped) return;
+    if (note.source === "bello") this.remoteRevs[id] = Math.max(this.remoteRevs[id] ?? 0, note.modified ?? 0);
     // Recorded first, so the fleet store's change below isn't taken for a new local note.
     if (!this.meta.notes.includes(id)) this.meta.notes.push(id);
     this.saveMeta();
@@ -419,7 +468,8 @@ class SyncSession {
   private async deleteRemoteNote(id: string): Promise<void> {
     this.noteBusy.add(id);
     try {
-      await setDoc(this.ref("meta", "notes"), { ids: arrayRemove(id) }, { merge: true });
+      await setDoc(this.ref("meta", "notes"), { ids: arrayRemove(id), revs: { [id]: deleteField() } }, { merge: true });
+      delete this.remoteRevs[id];
       await deleteDoc(this.ref("notes", noteDocId(id)));
       this.meta.notes = this.meta.notes.filter((n) => n !== id);
       this.saveMeta();
@@ -433,6 +483,8 @@ class SyncSession {
     this.stopped = true;
     for (const t of this.timers.values()) clearTimeout(t);
     this.timers.clear();
+    for (const t of this.noteTimers.values()) clearTimeout(t);
+    this.noteTimers.clear();
     for (const un of this.unsubs) un();
     this.unsubs = [];
     const { choose } = useSync.getState();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { NoteDocument } from "@ship/shared-types";
-import { DEFAULT_VAULT_OPTIONS, emptyManifest, syncVault } from "./obsidianVault.js";
+import { DEFAULT_VAULT_OPTIONS, createVaultNote, emptyManifest, readVaultNote, saveVaultNote, syncVault, vaultNoteUpdate } from "./obsidianVault.js";
 import type { VaultDirHandle, VaultFileHandle, VaultOutbox } from "./obsidianVault.js";
 
 /** An in-memory vault folder with the File System Access shape. */
@@ -165,5 +165,49 @@ describe("syncing with a vault", () => {
     expect(r.written).toBe(0);
     expect(r.clipsMoved).toEqual([]);
     expect(vault.children.size).toBe(0);
+  });
+});
+
+describe("editing vault notes in Bello Book", () => {
+  it("saves when the file is the one Ship read, and refuses when Obsidian changed it", async () => {
+    const vault = new MemoryDir("V");
+    vault.put("Unit/Cells.md", "old", 50);
+    const read = (await readVaultNote(vault, "Unit/Cells.md"))!;
+    expect(read).toEqual({ text: "old", modified: 50 });
+    const saved = await saveVaultNote(vault, "Unit/Cells.md", "new", read.modified);
+    expect(saved.ok).toBe(true);
+    expect(vault.read("Unit/Cells.md")).toBe("new");
+    // Obsidian edits it meanwhile.
+    vault.put("Unit/Cells.md", "theirs", 999);
+    const refused = await saveVaultNote(vault, "Unit/Cells.md", "mine", saved.ok ? saved.modified : 0);
+    expect(refused).toEqual({ ok: false, conflict: true, theirs: "theirs", theirsModified: 999 });
+    expect(vault.read("Unit/Cells.md")).toBe("theirs");
+    // "Keep mine" writes anyway.
+    expect((await saveVaultNote(vault, "Unit/Cells.md", "mine", 1, true)).ok).toBe(true);
+    expect(vault.read("Unit/Cells.md")).toBe("mine");
+  });
+
+  it("treats a file deleted in Obsidian as changed, and a missing one is null", async () => {
+    const vault = new MemoryDir("V");
+    expect(await readVaultNote(vault, "Gone.md")).toBeNull();
+    const r = await saveVaultNote(vault, "Gone.md", "x", 12);
+    expect(r).toEqual({ ok: false, conflict: true, theirs: null, theirsModified: null });
+  });
+
+  it("writes new notes under free names", async () => {
+    const vault = new MemoryDir("V");
+    vault.put("Bello Book/Cells.md", "taken");
+    const made = await createVaultNote(vault, "Bello Book", "Cells", "hi");
+    expect(made.path).toBe("Bello Book/Cells 2.md");
+    expect(vault.read("Bello Book/Cells 2.md")).toBe("hi");
+    expect((await createVaultNote(vault, "", "Top: level?", "x")).path).not.toContain(":");
+  });
+
+  it("works out the note and its cards after a save", () => {
+    const withCards = vaultNoteUpdate("A.md", "Q::A", 5, false, 1);
+    expect(withCards.note.id).toBe("obsidian:A.md");
+    expect(withCards.cardSet?.cards).toHaveLength(1);
+    expect(vaultNoteUpdate("A.md", "no cards", 6, true, 1).cardSet?.cards).toEqual([]);
+    expect(vaultNoteUpdate("A.md", "no cards", 6, false, 1).cardSet).toBeNull();
   });
 });
