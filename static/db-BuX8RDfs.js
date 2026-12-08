@@ -1,0 +1,1 @@
+import{r as e}from"./react-sySUN5R7.js";import{r as t,t as n}from"./firebase-D2rkFD6_.js";import{C as r,D as i}from"./index.esm-DHg8s2KB.js";var a=e({firestore:()=>s}),o=null;function s(){return o||(o=i(n),t&&r(o,`127.0.0.1`,8080)),o}export{s as n,a as t};
