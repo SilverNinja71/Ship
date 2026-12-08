@@ -183,9 +183,23 @@ Every build step now has working code:
 - Gemini's real API answers a browser preflight from `http://localhost:5173` with CORS allowed, so direct calls from the page work.
 
 **Never checked for real:**
-- A real Canvas, Todoist or Drive account, a notebook or `study.json` from the actual iPad, real YouTube, or a real Gemini key (for the Lookout or for blurt grading).
+- A real Canvas, Todoist or Drive account, a notebook or `study.json` from the actual iPad, or real YouTube watch pages. (A real Gemini key was tried on 2026-12-08: see "Tested with a real Gemini key".)
 - Whether YouTube watch pages still carry `<meta itemprop="genre">`, the category the video groups read. YouTube was unreachable from the cloud sandbox. Without it the groups simply ignore the category.
-- The Lookout's options page has a **Check key** button for Gemini.
+- The Lookout's options page has a **Check key** button for Gemini (it worked with a real key on 2026-12-08).
+
+### Tested with a real Gemini key (2026-12-08)
+
+A free-tier key, from Node (`tsx`, importing the TypeScript) and in muted headless Chromium against the dev server, with made-up biology notes only. About 45 calls.
+- **The default model, `gemini-flash-latest`, answered every generateContent call that day with HTTP 503 ("This model is currently experiencing high demand")**, over about an hour, while Check key (a model lookup) worked. So everything below ran on `gemini-3.5-flash`, which Google served as `gemini-3.6-flash`. With the default model a sailor gets the fallbacks (offline grade, video groups, "Pwedo couldn't answer") and Google's message. If it keeps happening, setting the Model box to `gemini-3.5-flash` works.
+- **Free-tier limit:** 20 generateContent requests per model per day (`GenerateRequestsPerDayPerProjectPerModel-FreeTier`, 503s included), reset at midnight Pacific. A sailor who blurts, asks Pwedo and imports links on one day can run out; the app then shows Google's HTTP 429 message and falls back.
+- **The schema check never rejected a real answer**: the shared client (string, number, boolean and enum fields), blurt grading, the Lookout's verdicts, cards, and all five helper actions passed it.
+- **Blurt grading:** a 2-topic note and a blurt with one wrong fact ("absorbs mostly green light"): statuses and scores in their bands, every evidence quote really in the blurt, the wrong fact caught as a misconception with a correction, a summary, and 3 added ideas. It took 24 s in Node (8 s in the browser), so **its timeout went from 30 s to 60 s**: Gemini 3 thinks before it answers.
+- **The Lookout:** an on-topic lesson came back PROCEED (0.98) and a gaming clip BLOCKED (1.0), both with `decision`. The options page's Check key worked in the built extension, with the key only in the header.
+- **Cards from notes:** 10 asked, 10 grounded cards kept (24 s).
+- **Ask Pwedo:** summarize, explain simpler, fix spelling, chat (with history) and quiz (with the folded `> [!question]- Answer` callout) all answered sensibly, in 7 to 18 s.
+- **Links and images:** a public YouTube lesson (oEmbed title, then 6 pages of notes, 15 s); a Wikipedia article through `urlContext` (`URL_RETRIEVAL_STATUS_SUCCESS`, 2 pages of notes, but 152 s, inside the 300 s timeout); a made-up address came back `URL_RETRIEVAL_STATUS_ERROR` and `UNREADABLE`, and was refused; a PNG of typed text was read (Gemini added its own one-line title).
+- **In the browser:** the key typed into Settings, Save, Check key ("The key works: Gemini 3.5 Flash is ready."), Study Sheets "Graded by Gemini" with a "Check these" misconception, and Bello Book's Summarize then Insert. Every Gemini request carried the key only in `x-goog-api-key`, never in a URL or body. Before the quota reset, the same run showed the fallbacks working on a real 503 and a real 429.
+- **Not tested:** a thumbnail sent with a Lookout verdict, Keep writing and Make flashcards in the helper, Gemini Pro (no free quota), and a paid key.
 
 Installed versions: firebase 13.4 (added by the redesign), pdfjs-dist 6.4 (exact, a month old when added), fflate 0.8.3, turbo 2.11, typescript 7.0, vitest 5.0, vite 8.3, @vitejs/plugin-react 6.1, react 19.3, tailwindcss + @tailwindcss/vite 4.3, zustand 5.0, ws 8.22, tsx 4.23 (crew server and web scripts), esbuild 0.28, @types/chrome 0.3, @types/node 26.6.
 
@@ -209,8 +223,8 @@ Do these in order.
      - the citrus tree in its three states, plus a fruit and a blossom;
      - the starter sailor's layers and the Captain's Desk.
    - **When art arrives:** put it in `apps/web/public/assets/<sheet>/` with a `manifest.json`, run `npm run assets -w @ship/web`, then `npm test`, then look at it in the galleries.
-4. **The Lookout (Gemini).** Built in session 3. Since session 5 its own video groups decide most videos, and Gemini only the unsure ones. It still needs testing on real YouTube, and with a real key.
-5. ✅ **Gemini blurt grading** (session 4). See "Gemini blurt grading" under "Decisions made in session 4". It still needs a try with a real key; Settings has a **Check key** button.
+4. **The Lookout (Gemini).** Built in session 3. Since session 5 its own video groups decide most videos, and Gemini only the unsure ones. Its Gemini verdicts worked with a real key on 2026-12-08; it still needs testing on real YouTube.
+5. ✅ **Gemini blurt grading** (session 4). See "Gemini blurt grading" under "Decisions made in session 4". It worked with a real key on 2026-12-08.
 
 Also still to do: try everything with real accounts and files (see "Never checked for real" above).
 
@@ -325,7 +339,7 @@ Every adapter takes a `FetchLike` (see `shared-types/integrations.ts`) instead o
 - **CSV/TSV** flashcard import.
 - **Gemini** (`gemini.ts`): the shared client for every Gemini call: URLs, model-id cleanup, timeouts, refusals and loose JSON parsing. Any failure becomes a `GeminiError`. `geminiBlurt.ts` grades Captain's Log blurts (see session 4).
   - Since the redesign, `generateGeminiJson` also checks the answer's shape with `validateJsonSchema`, against the request's own `responseSchema` (or a schema passed in). A wrong type, a missing required field or a value outside an `enum` becomes a `GeminiError`, so callers fall back as they do for any failure. The check is lenient in two places: enum values match in any letter case, and a number written as a string passes.
-  - **It runs before each caller's own forgiving parser, so two older leniencies no longer apply.** A Lookout answer that says `verdict` (or `ALLOW`, `BLOCK`) fails the check, and the video groups decide. One blurt idea with a bad status or a missing field fails the whole answer, and the offline grade is used for everything; ideas Gemini simply leaves out are still fine. Gemini normally follows a `responseSchema`, so this should be rare. It hasn't been seen with a real key.
+  - **It runs before each caller's own forgiving parser, so two older leniencies no longer apply.** A Lookout answer that says `verdict` (or `ALLOW`, `BLOCK`) fails the check, and the video groups decide. One blurt idea with a bad status or a missing field fails the whole answer, and the offline grade is used for everything; ideas Gemini simply leaves out are still fine. Gemini normally follows a `responseSchema`, so this should be rare. With a real key (2026-12-08) every answer passed the check.
 
 ## Decisions made in session 2
 
@@ -474,7 +488,7 @@ This art is drawn in code. The 2026-10-28 spec replaces it with the graphics AI'
   - YouTube home, Shorts, `/feed/*`, gaming, trending and hashtag pages.
   - Search, channels and playlists are allowed.
 - **Gemini:**
-  - The default model is `gemini-flash-latest`; it's never been called with a real key, so check it with the options page's Check key button.
+  - The default model is `gemini-flash-latest`. With a real key (2026-12-08) verdicts parsed and Check key worked, but on `gemini-3.5-flash`: the default model answered HTTP 503 all that day (see "Tested with a real Gemini key").
   - Only Gemini verdicts are cached (12 h, per video and study context).
   - After an error or 15 s, the video groups' answer stands, and is labeled as such.
 - **The Siren Gate:**
@@ -608,7 +622,7 @@ So:
 **In the web app** (`lib/blurtGrading.ts`):
 - With no key, grading happens offline and touches no network.
 - With a key, it calls Gemini straight from the browser. Gemini's API allows that (CORS).
-- On any failure, or after 30 s, it uses the offline grade and shows a note saying why.
+- On any failure, or after 60 s (30 s until 2026-12-08), it uses the offline grade and shows a note saying why.
 
 **In the Captain's Log**
 - The panel shows "Graded by Gemini" or "Graded on this device", Gemini's summary, a "What to work on" list (the feedback) and a "Check these" list (the misconceptions).
@@ -737,7 +751,7 @@ The Fleet Log's Import files tab takes PDF, Word (`.docx`) and PowerPoint (`.ppt
 
 **Links and images verified:** tests with Gemini faked, and in the built-in pane at `ship.localhost/Ship/` with Gemini's replies faked inside the page: pasting several links, a real YouTube title lookup, the key in a header and never a URL, a page Gemini couldn't open being refused even with notes attached, an image upload, no-key messages, notes surviving a reload, blurting on them, and Start over. A real request reached Gemini from the browser (403 with no key sent).
 
-**Not verified:** **anything with a real Gemini key, including whether real video, link and image requests work**; real Google Docs links through Drive; uploads on the live site (not published yet); iPad or iPhone Safari, including HEIC photos; a real Word or PowerPoint file in the browser rather than in Node; real Gemini grading of uploads; and restoring a backup with notes through the Settings panel.
+**Not verified:** real Google Docs links through Drive; uploads on the live site (not published yet); iPad or iPhone Safari, including HEIC photos; a real Word or PowerPoint file in the browser rather than in Node; real Gemini grading of uploads; and restoring a backup with notes through the Settings panel.
 
 ## The kawaii redesign (2026-11-16 to 2026-11-18)
 
@@ -1063,7 +1077,7 @@ The Flashcards panel's tabs are now Review, Practice, Stats, Decks and Add cards
 
 **Verified (2026-11-23)** in muted headless Chromium against the dev server, 11 checks: the top bar counts 20 of 38 new cards; Learn asks every card as a choice then typed and ends with all 38 mastered; a test of every question kind scores 100% when answered right; Match records a best time including the penalty; Stats renders; a reversed card is added; cards are made from an uploaded note offline and added to a new deck; nothing in the panel sticks out at 390 px; no page errors.
 
-**Not verified:** Gemini card making with a real key, and phones.
+**Not verified:** phones. (Gemini card making worked with a real key on 2026-12-08.)
 
 **Found while testing:** at 390 px the page itself was 590 px wide, because of the Weekly Plan card added on 2026-11-23, so phones scrolled sideways. Fixed on `claude/rooms` (the section's grid is `grid-cols-1`, so the week grid scrolls inside its card).
 
@@ -1406,7 +1420,7 @@ The user asked to rename the Note Nook to **Bello Book**, with a logo of Pwedo, 
 
 ### Not verified
 
-- A real Obsidian vault on disk and Obsidian itself opening notes Bello Book wrote (colors, Highlightr marks, tables); a real Gemini key; cloud sync of an edited Bello note between two signed-in devices (the plan is unit-tested; the emulators weren't run this time); Safari, Firefox and real phones (CodeMirror on iOS especially); a screen reader.
+- A real Obsidian vault on disk and Obsidian itself opening notes Bello Book wrote (colors, Highlightr marks, tables); the helper's Keep writing and Make flashcards with a real Gemini key (the other actions worked on 2026-12-08); cloud sync of an edited Bello note between two signed-in devices (the plan is unit-tested; the emulators weren't run this time); Safari, Firefox and real phones (CodeMirror on iOS especially); a screen reader.
 
 ### Known limits
 
