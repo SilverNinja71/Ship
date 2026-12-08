@@ -87,7 +87,7 @@ export function useLookoutBridge(): void {
           for (const id of ids) filed.add(id);
           if (notes.length) {
             useFleet.getState().putNotes(notes, []);
-            useUi.getState().toast(notes.length === 1 ? `✂ Clipped "${notes[0]!.title}" into the Note Nook.` : `✂ ${notes.length} clips landed in the Note Nook.`, "reward");
+            useUi.getState().toast(notes.length === 1 ? `✂ Clipped "${notes[0]!.title}" into Bello Book.` : `✂ ${notes.length} clips landed in Bello Book.`, "reward");
           }
           // Malformed ones are acknowledged too, so they don't come back.
           post({ t: "ack-clips", ids });

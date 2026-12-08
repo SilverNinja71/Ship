@@ -9,8 +9,11 @@ import { MASTERED_SCORE, PARTIAL_SCORE, blurtCoverage, extractConcepts, gradeBlu
 import type { BlurtConcept, BlurtConceptResult, BlurtMisconception, BlurtResult, FetchLike } from "@ship/shared-types";
 import { GeminiError, clipText, generateGeminiJson } from "./gemini.js";
 
-/** Grading a long blurt takes longer than judging a video. */
-export const BLURT_GEMINI_TIMEOUT_MS = 30_000;
+/**
+ * Grading a long blurt takes longer than judging a video. Gemini 3 Flash thinks before it
+ * answers: a short note and blurt took 24 s with a real key (2026-12-08), so 30 s was too tight.
+ */
+export const BLURT_GEMINI_TIMEOUT_MS = 60_000;
 const MAX_NOTES_CHARS = 12_000;
 const MAX_BLURT_CHARS = 6_000;
 const MAX_ADDED_IDEAS = 5;

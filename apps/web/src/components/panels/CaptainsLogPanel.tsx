@@ -155,7 +155,7 @@ function NotesStep({
     onNotes(pages.slice(from, to + 1).map((p) => p.text).join("\n\n"));
   };
 
-  // Opened from the Note Nook's "Blurt this": start on that note.
+  // Opened from Bello Book's "Blurt this": start on that note.
   useEffect(() => {
     const id = useUi.getState().blurtNoteId;
     if (!id) return;

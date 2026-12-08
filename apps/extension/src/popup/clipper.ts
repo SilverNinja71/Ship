@@ -46,7 +46,7 @@ export function startClipper(doc: Document, root: HTMLElement, settings: () => P
     const clipBtn = button(doc, "✂ Clip this page", "seafoam", () => void run());
     root.replaceChildren(
       el(doc, "p", "clip-title", "Web Clipper"),
-      el(doc, "p", "small muted", "Saves the article as Markdown for Ship's Note Nook or Obsidian. Select text first to clip just that part."),
+      el(doc, "p", "small muted", "Saves the article as Markdown for Ship's Bello Book or Obsidian. Select text first to clip just that part."),
       clipBtn,
       status,
     );
@@ -91,7 +91,7 @@ export function startClipper(doc: Document, root: HTMLElement, settings: () => P
     const save = async () => {
       const reply = await sendToBackground({ t: "save-clip", clip: { id: crypto.randomUUID(), title: title.value.trim() || clip.title, url: clip.url, markdown: markdown(), at: Date.now() } });
       if (!reply) return say("The Lookout couldn't keep that clip.", "bad");
-      say(reply.waiting > 1 ? `Saved. Ship picks up ${reply.waiting} clips next time it's open.` : "Saved. It's in the Note Nook as soon as Ship is open.", "good");
+      say(reply.waiting > 1 ? `Saved. Ship picks up ${reply.waiting} clips next time it's open.` : "Saved. It's in Bello Book as soon as Ship is open.", "good");
     };
     const toObsidian = async () => {
       const s = settings();

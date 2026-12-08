@@ -71,7 +71,7 @@ function render(doc: Document, root: HTMLElement, state: PopupState, clockNow: n
     ),
     el(doc, "p", "small muted", `${plural(state.cards, "flashcard")} aboard for the Siren Gate`),
   );
-  if (state.clipsWaiting) info.append(el(doc, "p", "small", `${plural(state.clipsWaiting, "clip")} waiting for Ship's Note Nook`));
+  if (state.clipsWaiting) info.append(el(doc, "p", "small", `${plural(state.clipsWaiting, "clip")} waiting for Ship's Bello Book`));
 
   const actions = el(doc, "div", "actions");
   const open = el(doc, "button", "btn", "Open Ship");

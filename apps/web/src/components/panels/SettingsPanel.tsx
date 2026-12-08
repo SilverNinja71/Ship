@@ -240,7 +240,7 @@ function GeminiCard() {
             <a href={GEMINI_KEY_URL} target="_blank" rel="noreferrer" className="font-bold underline">
               Google AI Studio
             </a>
-            . It stays in this browser and is sent only to Google. When it's set, grading sends your notes and blurt to Gemini, and the Fleet Log uses it to read links and images.
+            . It stays in this browser and is sent only to Google. When it's set, grading sends your notes and blurt to Gemini, the Fleet Log uses it to read links and images, and Bello Book's helper uses it when you ask Pwedo about a note.
           </>
         }
       >

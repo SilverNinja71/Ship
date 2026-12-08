@@ -14,7 +14,8 @@ import { useNow } from "./Hud.js";
 import { PastelMinionBadge } from "./PastelMinionBadge.js";
 import { DieCutSticker } from "./StickerArt.js";
 import { StickerPickerPopover } from "./StickerPickerPopover.js";
-import { IconBottle, IconCards, IconCrew, IconLog, IconNotebook } from "./icons.js";
+import { IconBello } from "./BelloBadge.js";
+import { IconBottle, IconCards, IconCrew, IconLog } from "./icons.js";
 import { cx, readFile } from "./ui.js";
 
 export function StudyMaterialsSection() {
@@ -428,7 +429,7 @@ function StudySheetsSection() {
             onClick={() => openPanel("notes")}
             className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[#F3EAF7] px-3.5 py-1.5 text-xs font-bold text-[#56406A] transition-[background-color] duration-150 hover:bg-[#EBDDF3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--page-ink)]"
           >
-            <IconNotebook size={14} /> Note Nook &amp; Obsidian
+            <IconBello size={15} /> Bello Book
           </button>
           <button
             type="button"

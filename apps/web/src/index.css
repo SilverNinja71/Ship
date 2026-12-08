@@ -376,21 +376,174 @@ body {
 }
 
 /* Full Color is navy: the same pastels, dimmed. */
+:root[data-theme-dark="true"] .md-note a,
 [data-visual-style="storybook"] .md-note a {
   color: oklch(0.85 0.08 var(--md-hue));
 }
+:root[data-theme-dark="true"] .md-note a.md-tag,
+:root[data-theme-dark="true"] .md-note a.md-embed-link,
 [data-visual-style="storybook"] .md-note a.md-tag,
 [data-visual-style="storybook"] .md-note a.md-embed-link {
   background: oklch(0.4 0.07 var(--md-hue));
   color: oklch(0.95 0.03 var(--md-hue));
 }
+:root[data-theme-dark="true"] .md-note mark:not(.md-hl),
 [data-visual-style="storybook"] .md-note mark {
   background: linear-gradient(transparent 35%, oklch(0.55 0.1 95) 35%);
 }
+:root[data-theme-dark="true"] .md-note blockquote.callout,
 [data-visual-style="storybook"] .md-note blockquote.callout {
   border-color: oklch(0.5 0.07 var(--c));
   background: oklch(0.33 0.05 var(--c) / 0.7);
 }
+:root[data-theme-dark="true"] .md-note .callout-title > span,
 [data-visual-style="storybook"] .md-note .callout-title > span {
   color: oklch(0.82 0.1 var(--c));
+}
+
+/* ---- Bello Book (components/panels/BelloBookPanel.tsx) ---- */
+:root {
+  --bello-link: oklch(0.47 0.11 300);
+  --bello-marker: oklch(0.68 0.02 70);
+  --bello-code-bg: oklch(0.95 0.012 86);
+  --bello-selection: oklch(0.9 0.06 300 / 0.55);
+  --bello-hl: oklch(0.94 0.1 98);
+  --bello-tag-bg: oklch(0.93 0.045 300);
+  --bello-tag-ink: oklch(0.38 0.07 300);
+  --bello-callout-bg: oklch(0.95 0.035 250 / 0.8);
+  --bello-quote-bg: oklch(0.97 0.012 86);
+  --bello-btn-hover: rgb(0 0 0 / 0.06);
+  --bello-btn-on: oklch(0.93 0.07 95);
+  --bello-btn-on-ink: oklch(0.36 0.05 80);
+  --bello-context-bg: oklch(0.95 0.035 300);
+  --bello-context-ink: oklch(0.4 0.07 300);
+  --bello-helper-bg: oklch(0.985 0.012 230);
+  --bello-paper: oklch(0.995 0.006 92);
+  --bello-ok: #386657;
+  --bello-danger: #8a3b31;
+}
+:root[data-theme-dark="true"],
+[data-visual-style="storybook"] {
+  --bello-link: oklch(0.84 0.09 300);
+  --bello-marker: oklch(0.7 0.02 260);
+  --bello-code-bg: rgb(255 255 255 / 0.08);
+  --bello-selection: oklch(0.55 0.1 300 / 0.55);
+  --bello-hl: oklch(0.55 0.1 95 / 0.6);
+  --bello-tag-bg: oklch(0.4 0.07 300);
+  --bello-tag-ink: oklch(0.95 0.03 300);
+  --bello-callout-bg: oklch(0.38 0.05 250 / 0.6);
+  --bello-quote-bg: rgb(255 255 255 / 0.05);
+  --bello-btn-hover: rgb(255 255 255 / 0.1);
+  --bello-btn-on: oklch(0.88 0.08 95);
+  --bello-btn-on-ink: oklch(0.3 0.05 80);
+  --bello-context-bg: oklch(0.36 0.06 300 / 0.7);
+  --bello-context-ink: oklch(0.92 0.04 300);
+  --bello-helper-bg: rgb(255 255 255 / 0.04);
+  --bello-paper: rgb(255 255 255 / 0.03);
+  --bello-ok: oklch(0.84 0.09 168);
+  --bello-danger: oklch(0.8 0.1 25);
+}
+
+/* Reading mode: a comfortable size and line length, with room above headings for the sticky bars. */
+.bello-reading .md-note {
+  font-size: var(--bello-size, 18px);
+  line-height: 1.8;
+  max-width: 68ch;
+}
+.bello-reading .md-note h1,
+.bello-reading .md-note h2,
+.bello-reading .md-note h3,
+.bello-reading .md-note h4 {
+  scroll-margin-top: 4.5rem;
+}
+.md-note .bello-flash {
+  animation: bello-flash 1.4s var(--ease-out-quart);
+  border-radius: 0.4em;
+}
+@keyframes bello-flash {
+  from {
+    background: var(--bello-hl);
+  }
+  to {
+    background: transparent;
+  }
+}
+/* Obsidian's own colored text and Highlightr marks (lib/markdown.ts lets only these through). */
+.md-note mark.md-hl {
+  color: inherit;
+}
+:root[data-theme-dark="true"] .md-note mark.md-hl,
+[data-visual-style="storybook"] .md-note mark.md-hl {
+  color: oklch(0.25 0.02 70);
+}
+:root[data-theme-dark="true"] .md-note mark:not(.md-hl) {
+  color: inherit;
+}
+:root[data-theme-dark="true"] .md-note .md-color,
+[data-visual-style="storybook"] .md-note .md-color {
+  filter: brightness(1.55) saturate(0.9);
+}
+.md-note .md-embed-mark {
+  display: inline-block;
+  width: 0.85em;
+  height: 0.85em;
+  margin-right: 0.3em;
+  vertical-align: -0.08em;
+  border: 1.5px solid currentColor;
+  border-radius: 0.2em;
+  opacity: 0.7;
+  box-shadow: 2px 2px 0 -0.5px currentColor;
+}
+.bello-answer > :first-child {
+  margin-top: 0;
+}
+.bello-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+.bello-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bello-link);
+  animation: bello-dot 1s infinite ease-in-out;
+}
+.bello-dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.bello-dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes bello-dot {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+/* Table cells keep their words whole; a wide table scrolls inside itself instead. */
+.md-note th,
+.md-note td {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+/* The vault card keeps its lilac on light pages, and the page's own surface on dark ones. */
+.bello-vault-card {
+  border-color: oklch(0.85 0.05 300);
+  background: oklch(0.97 0.018 300);
+  color: oklch(0.33 0.04 300);
+}
+.bello-vault-card button {
+  color: inherit;
+}
+:root[data-theme-dark="true"] .bello-vault-card,
+[data-visual-style="storybook"] .bello-vault-card {
+  border-color: var(--border-subtle);
+  background: var(--surface-2);
+  color: var(--page-ink);
 }
